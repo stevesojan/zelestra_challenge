@@ -1,5 +1,5 @@
 
-# 🌞 Zelestra X AWS ML Ascend Challenge - 2nd Edition  
+# Zelestra X AWS ML Ascend Challenge - 2nd Edition  
 ### **Ranked 61 / 700 (Top 9%)**  
 [Leaderboard Result](https://www.hackerearth.com/challenges/competitive/zelestra-x-aws-ml-ascend-challenge-second-edition/leaderboard/page/2/)
 
@@ -30,18 +30,19 @@ The challenge demanded:
 
 ### 1. Base Layer — 8 Distinct Learners
 
-The ensemble’s foundation consists of **8 diverse models**, each trained to capture different aspects of the data distribution and feature relationships.  
+The ensemble’s foundation consists of **8 diverse models**, each designed to learn feature interactions in a unique way — maximizing representational diversity and ensuring that different data patterns are captured across learners.
 
-| Category | Model Type | Distinct Learning Strategy |
-|-----------|-------------|-----------------------------|
-| **Boosting Models (4)** | XGBoost, LightGBM, CatBoost, Gradient Boosting Regressor | Learn complex non-linear interactions through iterative boosting. Excellent at handling tabular data with mixed features. |
-| **Linear Models (2)** | Ridge Regression, ElasticNet | Capture global linear trends and prevent overfitting through L1/L2 regularization. |
-| **Tree-Based Models (1)** | Random Forest | Focuses on bagging and variance reduction by aggregating multiple decision trees. |
-| **Distance-Based Model (1)** | K-Nearest Neighbors | Learns from local neighborhoods and detects outliers or non-parametric relationships. |
+| Category | Model | Distinct Learning Strategy |
+|-----------|--------|-----------------------------|
+| **Boosting Models (4)** | XGBoost, LightGBM, CatBoost, Explainable Boosting Machine (EBM) | Iteratively refine predictions through boosting, capturing non-linear feature interactions and explaining feature importance. |
+| **Neural Models (4)** | Multilayer Perceptron (MLP), FT-Transformer, TabNet, Deep & Cross Network (DCN) | Leverage deep representations, attention mechanisms, and explicit feature crossing to capture complex dependencies and high-order feature interactions. |
 
-Together, these models **maximize the feature interaction coverage** — where one model may overfit certain interactions, another compensates by learning broader generalizable trends.
+Together, these 8 models **maximize feature interaction coverage** — where one model may overfit a specific interaction, another balances it by generalizing across deeper or orthogonal feature patterns.  
+
+This architectural diversity forms the backbone of the stacked ensemble, providing the **ridge regression meta-learner** with rich, non-redundant base predictions.
 
 ---
+
 
 ### 2. Cross-Validation Strategy (K-Fold)
 
@@ -64,15 +65,7 @@ The **Ridge Regression meta-learner** sits at the **top of the stack**, combinin
 Key aspects:
 - Uses **L2 regularization** to balance contributions of each model.  
 - Learns **which model to trust more** for specific feature interactions.  
-- Aggregates base model outputs into a single, stable prediction.  
-
-Mathematically, if \( \hat{y}_i^{(m)} \) is the prediction from the \(m^{th}\) base model, the meta-learner optimizes:
-
-\[
-\hat{y} = \sum_{m=1}^{8} w_m \hat{y}^{(m)} + \lambda \sum_{m=1}^{8} w_m^2
-\]
-
-where \( \lambda \) is the L2 penalty term.
+- Aggregates base model outputs into a single, stable prediction.
 
 ---
 
