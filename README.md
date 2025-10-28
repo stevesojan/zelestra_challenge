@@ -3,6 +3,8 @@
 ### **Ranked 61 / 700 (Top 9%)**  
 [Leaderboard Result](https://www.hackerearth.com/challenges/competitive/zelestra-x-aws-ml-ascend-challenge-second-edition/leaderboard/page/2/)
 
+![Flowchart for the Pipeline](flowchart.jpg)
+
 ---
 
 ## 🧭 Abstract
@@ -42,9 +44,161 @@ Together, these 8 models **maximize feature interaction coverage** — where one
 This architectural diversity forms the backbone of the stacked ensemble, providing the **ridge regression meta-learner** with rich, non-redundant base predictions.
 
 ---
+### 2. Data Preprocessing & Cleaning
+
+This preprocessing pipeline ensures that both **numerical** and **categorical** features are properly cleaned, validated, and made model-ready — particularly optimized for **TabNet**, which cannot handle missing values.
+
+---
+
+#### Step 1: Define Numeric Columns to Clean
+
+A list of numeric columns (`columns_to_clean_alphanumeric`) is created, including features like `temperature`, `irradiance`, `humidity`, `voltage`, and others.  
+These are the columns where invalid entries (like alphanumeric or corrupt text values) are most likely to occur.
+
+---
+
+#### Step 2: Remove Alphanumeric and Invalid Entries
+
+```python
+def remove_alphanumeric(df, col):
+    df[col] = pd.to_numeric(df[col], errors='coerce')
+```
+This function converts each column to numeric format.
+If any cell contains non-numeric or invalid text (e.g., "badval", "N/A", "error"), it’s automatically converted to NaN.
+
+➡️ Effect: Ensures that all numerical columns are truly numeric, replacing garbage or corrupt entries with missing values that can be handled systematically.
+
+#### Step 3: Replace Unrealistic Zero Values
+```python
+def remove_zeros(df, col):
+    df[col] = df[col].replace(0, np.nan)
+```
+For specific columns like module_temperature, zero is physically unrealistic (e.g., solar panels can’t have 0°C module temperature in operation).
+Hence, zeros are replaced with NaN to indicate missing or invalid data.
+
+➡️ Effect: Prevents models from learning false patterns caused by impossible zero readings.
+
+#### Step 4: Create TabNet-Compatible Copies
+```
+X_tabnet = X.copy()
+X_test_tabnet = X_test.copy()
+
+```
+Separate copies are created because TabNet models cannot handle NaN values directly.
+These copies will undergo imputation to replace missing values safely.
+
+#### Step 5: Impute Numerical Columns with Median
+```
+num_cols = X_tabnet.select_dtypes(include=[np.number]).columns
+for col in num_cols:
+    median_val = X_tabnet[col].median()
+    X_tabnet[col].fillna(median_val, inplace=True)
+    X_test_tabnet[col].fillna(median_val, inplace=True)
+```
+
+All missing numeric values are replaced with the median of the respective column (calculated from training data).
+
+➡️ Effect: Median imputation preserves distribution robustness and reduces the influence of outliers compared to mean-based filling.
+
+#### Step 6: Impute Categorical Columns with "Unknown"
+```
+cat_cols = X_tabnet.select_dtypes(include=['object', 'category']).columns
+for col in cat_cols:
+    X_tabnet[col].fillna("Unknown", inplace=True)
+    X_test_tabnet[col].fillna("Unknown", inplace=True)
+
+```
+Missing categorical values are replaced with the placeholder "Unknown" to retain these records rather than dropping them.
+
+➡️ Effect: Prevents data loss and ensures that categorical encoders or models don’t fail due to null labels.
+
+### 🔧 3. Feature Engineered Columns and Their Significance
+
+#### 1. `temp_diff`
+**Definition:** `temperature - module_temperature`  
+**Significance:** Highlights **thermal stress**; large differences indicate inefficiency in cooling or poor heat dissipation, directly affecting output power.
+
+---
+
+#### 2. `irradiance_efficiency`
+**Definition:** `(voltage × current) / irradiance`  
+**Significance:** Measures the **conversion efficiency** of solar irradiance into electrical energy — useful for detecting performance degradation or inefficiency.
+
+---
+
+#### 3. `irradiance_norm`
+**Definition:** `irradiance / module_temperature`  
+**Significance:** Normalizes irradiance against temperature effects; helps the model learn **temperature-induced efficiency losses**.
+
+---
+
+#### 4. `cleaned_irradiance`
+**Definition:** `irradiance × (1 - soiling_ratio)`  
+**Significance:** Adjusts irradiance for **panel soiling**; represents the effective irradiance actually contributing to energy generation.
+
+---
+
+#### 5. `irradiance_through_clouds`
+**Definition:** `irradiance × (1 - cloud_coverage / 100)`  
+**Significance:** Estimates irradiance after **cloud interference**; models the effect of cloudy conditions or shading on solar performance.
+
+---
+
+#### 6. `temp_to_wind_ratio`
+**Definition:** `temperature / (wind_speed + 1e-3)`  
+**Significance:** Indicates **cooling efficiency**; higher ratios suggest poor heat dissipation when wind speed is low — crucial for predicting thermal performance.
+
+---
+
+#### 7. `irradiance_by_pressure`
+**Definition:** `irradiance / (pressure + 1e-3)`  
+**Significance:** Captures **atmospheric attenuation** — lower pressure can increase irradiance intensity due to thinner air, affecting solar input quality.
+
+---
+
+#### 8. `inverse_maintenance`
+**Definition:** `1 / (maintenance_count + 1)`  
+**Significance:** Inversely related to maintenance frequency; higher values imply fewer maintenance events, which may correlate with **performance degradation**.
+
+---
+
+#### 9. `cleanliness_adjusted_irradiance`
+**Definition:** `irradiance × inverse_maintenance`  
+**Significance:** Combines maintenance and irradiance effects into a single metric — a **proxy for cleanliness and upkeep impact** on irradiance capture.
+
+---
+
+#### 10. `humidity_pressure_index`
+**Definition:** `humidity / (pressure + 1e-3)`  
+**Significance:** Captures the **joint influence of atmospheric moisture and pressure** — can affect irradiance scattering and panel cooling efficiency.
+
+---
+
+#### 11. `voltage_current_ratio`
+**Definition:** `voltage / (current + 1e-3)`  
+**Significance:** Represents **electrical load behavior**; deviations from expected ratios can signal inefficiency, shading, or partial system faults.
+
+---
+
+#### 12. `is_dual_axis`
+**Definition:** `(installation_type == "dual-axis").astype(int)`  
+**Significance:** Encodes **mechanical tracking capability** — dual-axis installations generally achieve higher irradiance capture and output stability.
+
+---
+
+#### 13. `stress_index`
+**Definition:** `irradiance × module_temperature`  
+**Significance:** Reflects **thermal and irradiance stress** on modules; helps model nonlinear efficiency losses or degradation under extreme operating conditions.
+
+---
+
+#### 14. `has_error`
+**Definition:** `error_code.notnull().astype(int)`  
+**Significance:** Binary indicator for **operational faults**; helps the model explain anomalies in power output linked to logged system errors.
 
 
-### 2. Cross-Validation Strategy (K-Fold)
+
+### 3. Cross-Validation Strategy (K-Fold)
 
 To ensure robustness, **5-Fold Cross Validation** is employed across all base learners:
 - The dataset is split into 5 folds.
@@ -58,7 +212,7 @@ This ensures:
 
 ---
 
-### 3. Meta-Learner — Ridge Regression Layer
+### 4. Meta-Learner — Ridge Regression Layer
 
 The **Ridge Regression meta-learner** sits at the **top of the stack**, combining predictions from all 8 base learners.  
 
