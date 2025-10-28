@@ -3,7 +3,7 @@
 ### **Ranked 61 / 700 (Top 9%)**  
 [Leaderboard Result](https://www.hackerearth.com/challenges/competitive/zelestra-x-aws-ml-ascend-challenge-second-edition/leaderboard/page/2/)
 
-![Flowchart for the Pipeline](flowchart.jpg)
+![Flowchart for the Pipeline](flowchart.png)
 
 ---
 
